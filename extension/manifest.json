@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "PhishGuard Warning",
+  "version": "1.0",
+  "description": "Warns when the page you open looks like phishing. Each address you visit is sent only to the PhishGuard app running on this computer (127.0.0.1) and is not sent anywhere else.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "phishguard-warning@example.local",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": ["browsingActivity"]
+      }
+    }
+  },
+  "host_permissions": ["http://127.0.0.1:5000/*", "http://*/*", "https://*/*"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "PhishGuard" }
+}

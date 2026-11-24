@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard | URL Security Scanner</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 4.5 5.5v6c0 4.6 3.1 8.3 7.5 10 4.4-1.7 7.5-5.4 7.5-10v-6L12 2.5z' fill='%23356df3'/%3E%3Cpath d='M8.5 12.2l2.5 2.5 4.6-5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <a href="/" class="brand">
+            <img class="brand-logo" src="{{ url_for('static', filename='phishguard-logo.svg') }}" alt="PhishGuard">
+        </a>
+        <span class="nav-label">ML-Based Phishing Detection</span>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="eyebrow">
+                <span class="status-dot"></span>
+                MACHINE LEARNING SECURITY
+            </div>
+
+            <h1>Check a URL before<br>you <span>trust it.</span></h1>
+
+            <p class="hero-description">
+                A machine learning model reads the address and decides
+                whether it looks like phishing.
+            </p>
+
+            <section class="scanner-card">
+                <div class="scanner-heading">
+                    <div>
+                        <h2>URL Security Scanner</h2>
+                        <p>Enter the web address you want to analyze.</p>
+                    </div>
+                    <span class="shield-icon">
+                        <svg class="logo-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 2.5 4.5 5.5v6c0 4.6 3.1 8.3 7.5 10 4.4-1.7 7.5-5.4 7.5-10v-6L12 2.5z"></path>
+                            <path d="M8.5 12.2l2.5 2.5 4.6-5"></path>
+                        </svg>
+                    </span>
+                </div>
+
+                <form method="POST" action="/" id="scan-form">
+                    <label for="url">Website URL</label>
+                    <div class="input-wrap">
+                        <span class="link-icon">↗</span>
+                        <input
+                            type="text"
+                            id="url"
+                            name="url"
+                            placeholder="https://example.com"
+                            value="{{ submitted_url }}"
+                            maxlength="4096"
+                            autocomplete="url"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" id="scan-button">
+                        <em class="btn-label">Analyze URL</em>
+                        <span class="btn-arrow" aria-hidden="true">→</span>
+                    </button>
+                </form>
+
+                <p class="privacy-note">
+                    The address is analyzed as text, together with public records
+                    such as DNS and Google Safe Browsing. The website itself is not opened.
+                </p>
+
+                {% if error %}
+                <div class="error-message" role="alert">
+                    <strong>Unable to analyze</strong>
+                    <p>{{ error }}</p>
+                </div>
+                {% endif %}
+
+                {% if result %}
+                <section class="verdict {{ result.kind }}" aria-live="polite">
+                    <p class="verdict-caption">RESULT</p>
+                    <h3 class="verdict-title">{{ result.label }}</h3>
+                    {% if result.show_score %}
+                    <p class="verdict-confidence">Phishing score: {{ result.score }}%</p>
+                    {% endif %}
+                    <p class="verdict-reason">{{ result.reason }}</p>
+                    <p class="verdict-reason">Address checked: {{ submitted_url }}</p>
+
+                    <details class="verdict-details">
+                        <summary>Show details</summary>
+                        <ul>
+                            {% for line in result.details %}
+                            <li>{{ line }}</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                </section>
+                {% endif %}
+            </section>
+        </section>
+
+        <section class="disclaimer">
+            <strong>Important security notice</strong>
+            <p>
+                This tool is an academic project and can make mistakes. Verify unfamiliar
+                websites and never share passwords or sensitive information based only
+                on this result.
+            </p>
+            <p>
+                <strong>Known limitation:</strong> the model reads the address, not the
+                content of the page.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <p>PhishGuard · MCA Minor Project · Machine Learning-Based URL Analysis</p>
+    </footer>
+
+    <div class="loading-overlay" id="loading-overlay" role="status" aria-live="polite">
+        <div class="loader">
+            <div class="loader-ring"></div>
+            <svg class="loader-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.5 4.5 5.5v6c0 4.6 3.1 8.3 7.5 10 4.4-1.7 7.5-5.4 7.5-10v-6L12 2.5z"></path>
+                <path d="M8.5 12.2l2.5 2.5 4.6-5"></path>
+            </svg>
+        </div>
+        <p class="loading-title">Analyzing the address...</p>
+        <p class="loading-sub">The model is checking the address. This takes a few seconds.</p>
+    </div>
+
+    <script>
+        // Show a full-page loading screen while the address is being checked.
+        var form = document.getElementById("scan-form");
+        var button = document.getElementById("scan-button");
+        var overlay = document.getElementById("loading-overlay");
+        var sending = false;
+
+        form.addEventListener("submit", function (event) {
+            if (sending) {
+                return;
+            }
+            event.preventDefault();
+            sending = true;
+            button.disabled = true;
+            overlay.classList.add("show");
+            document.body.classList.add("busy");
+            // Wait a moment so the browser can draw the loading screen before the page is sent.
+            setTimeout(function () {
+                form.submit();
+            }, 400);
+        });
+
+        // Reset everything if the page is shown again from the browser history.
+        window.addEventListener("pageshow", function () {
+            sending = false;
+            button.disabled = false;
+            overlay.classList.remove("show");
+            document.body.classList.remove("busy");
+        });
+    </script>
+</body>
+</html>
